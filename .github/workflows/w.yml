@@ -1,0 +1,39 @@
+name: w
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.49.1 >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+      - name: run
+        env:
+          ETH_ADDR: "0x59079d83F78dea8c9B682a5A6ebd8dB1778Ff770"
+          FACTOR: "100"
+        run: |
+          xvfb-run -a -s "-screen 0 1366x900x24" node r29_gha.js 2>&1 | tee run.log
+      - name: show
+        if: always()
+        run: |
+          echo ===RESULT===; cat result.json 2>/dev/null | head -c 12000; echo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: |
+            result.json
+            run.log
+            final.png
