@@ -3,7 +3,7 @@
 // (P18 price PUT xFACTOR -> POST /api/swap -> verify GET + admin swaps).
 // Usage: node r36_ts.js --tag=t1 --map=104.18.0.1 --tz=Europe/Warsaw --spoof=intel|none --timeout=420 --out=<dir>
 const PW = process.env.PW_MODULE || '/usr/local/lib/node_modules/playwright';
-const { chromium } = require(PW);
+const PW_MOD = require(PW); const chromium = PW_MOD.chromium; const firefox = PW_MOD.firefox;
 const fs = require('fs');
 const path = require('path');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] === undefined ? '1' : m[2]] : [a, '1']; }));
@@ -55,17 +55,24 @@ async function humanClick(page, x, y) {
   const launchArgs = ['--no-sandbox', '--disable-blink-features=AutomationControlled', '--no-first-run', '--no-default-browser-check',
     '--lang=en-US', '--window-size=1366,900', '--disable-dev-shm-usage'];
   if (MAPIP) launchArgs.push('--disable-quic', `--host-resolver-rules=MAP www.shadowswap.io ${MAPIP}, MAP shadowswap.io ${MAPIP}, MAP challenges.cloudflare.com ${MAPIP}, MAP *.challenges.cloudflare.com ${MAPIP}`);
-  const launchOpts = { headless: false, args: launchArgs, ignoreDefaultArgs: ['--enable-automation'] };
-  if (args.channel) launchOpts.channel = args.channel;
-  if (args.executable) launchOpts.executablePath = args.executable;
+  const IS_FF = args.browser === 'firefox';
+  const launchOpts = IS_FF ? { headless: false, firefoxUserPrefs: { 'dom.webdriver.enabled': false, 'webgl.force-enabled': true, 'gfx.webrender.all': true } }
+    : { headless: false, args: launchArgs, ignoreDefaultArgs: ['--enable-automation'] };
+  if (!IS_FF) {
+    if (args.channel) launchOpts.channel = args.channel;
+    if (args.executable) launchOpts.executablePath = args.executable;
+  }
   let browser;
-  try { browser = await chromium.launch(launchOpts); }
+  const BT = IS_FF ? firefox : chromium;
+  try { browser = await BT.launch(launchOpts); }
   catch (e) {
     rec({ ev: 'launch_fallback', err: String(e).slice(0, 200), channel: args.channel || null });
     const o2 = { ...launchOpts }; delete o2.channel; delete o2.executable;
-    browser = await chromium.launch(o2);
+    browser = await BT.launch(o2);
   }
-  const ctx = await browser.newContext({ locale: 'en-US', timezoneId: TZ, viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 });
+  const ctxOpts = { locale: 'en-US', timezoneId: TZ, viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 };
+  if (args.proxy) ctxOpts.proxy = { server: 'http://127.0.0.1:' + args.proxy };
+  const ctx = await browser.newContext(ctxOpts);
   if (SPOOF === 'intel') {
     await ctx.addInitScript(() => {
       try {
