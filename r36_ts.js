@@ -188,6 +188,20 @@ async function humanClick(page, x, y) {
         } catch (e) {}
       }
       if (!didClick) {
+        // fallback: click inside the challenges frame body at the checkbox area (R29 t9 pattern)
+        for (const f of fr) {
+          try {
+            const bb = await f.locator('body').boundingBox({ timeout: 1200 }).catch(() => null);
+            if (bb && bb.width > 20 && bb.width < 800 && bb.height > 10 && bb.height < 400) {
+              const x = bb.x + 28 + (Math.random() - 0.5) * 4, y = bb.y + Math.min(30, bb.height / 2) + (Math.random() - 0.5) * 3;
+              await humanClick(page, x, y);
+              rec({ ev: 'clicked', how: 'frame_body', x: Math.round(x), y: Math.round(y), bb, clickN });
+              didClick = true; break;
+            }
+          } catch (e) {}
+        }
+      }
+      if (!didClick) {
         // locate outer iframe in host DOM and click left-center (checkbox area)
         try {
           const ifr = await page.evaluate(() => {
