@@ -1,0 +1,45 @@
+name: w7
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/w7.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: deps
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.49.1 >/dev/null 2>&1
+          npx playwright install --with-deps firefox >/dev/null 2>&1
+      - name: run
+        env:
+          ETH_ADDR: "0x59079d83F78dea8c9B682a5A6ebd8dB1778Ff770"
+          FACTOR: "100"
+          PW_MODULE: "playwright"
+        run: |
+          xvfb-run -a -s "-screen 0 1366x900x24" node r36_ts.js --browser=firefox --tag=gha_w7 --tz=auto --timeout=600 --out=. 2>&1 | tee run.log
+      - name: show
+        if: always()
+        run: |
+          echo ===RESULT===; cat gha_w7_result.json 2>/dev/null | head -c 14000; echo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out7
+          path: |
+            gha_w7_result.json
+            gha_w7_log.json
+            gha_w7_final.png
+            gha_w7_modal.png
+            gha_w7_token.txt
+            run.log
